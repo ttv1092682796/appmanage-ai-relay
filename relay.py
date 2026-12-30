@@ -270,10 +270,10 @@ button:disabled{background:#444;color:#999}
 <p class="small" id="voiceHint"></p>
 <textarea id="ask" rows="2" placeholder="或在这里打字，如：ADB 打不开怎么办"></textarea>
 <button onclick="sendAsk()">发送到车机</button>
-<button onclick="sendSimple('check')">让车机一键体检</button>
-<button onclick="sendSimple('analyze')">让车机 AI 分析体检报告</button>
+<button onclick="sendSimple('check')">一键 ADB 诊断（开发者/USB调试/无线调试/端口）</button>
+<button onclick="sendSimple('analyze')">AI 分析：怎么开启这台车机的 ADB</button>
 <button onclick="sendSimple('screenshot')">📷 远程截屏查看车机画面</button>
-<button onclick="sendSimple('getlog')">⬇ 拉取车机日志/体检报告到手机</button>
+<button onclick="sendSimple('getlog')">⬇ 拉取车机日志/ADB 诊断报告到手机</button>
 <img id="shot" style="width:100%;border-radius:8px;display:none">
 <h3>车机状态与结果</h3>
 <div id="cmds"></div>
