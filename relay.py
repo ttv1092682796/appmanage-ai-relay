@@ -826,7 +826,7 @@ class Handler(BaseHTTPRequestHandler):
                         with lock:
                             s = sessions.get(sid)
                             if s and s.get("car") is ws:
-                                s["token"] = secrets.token_urlsafe(12)
+                                s["token"] = secrets.token_urlsafe(8)
                                 s["phoneToken"] = None
                                 s["loggedIn"] = False
                                 s["expires"] = 0
@@ -914,8 +914,8 @@ class Handler(BaseHTTPRequestHandler):
                          "expires": int(s.get("expires") or 0),
                          "resumed": True}
                 return reply, resume_sid, old_car
-            sid = secrets.token_urlsafe(9)
-            token = secrets.token_urlsafe(12)
+            sid = secrets.token_urlsafe(6)
+            token = secrets.token_urlsafe(8)
             resume_token_new = secrets.token_urlsafe(18)
             sessions[sid] = {
                 "car": ws, "token": token, "phoneToken": None,
