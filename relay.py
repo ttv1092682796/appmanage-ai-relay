@@ -77,7 +77,8 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
+import urllib.request
 
 PENDING_TTL = int(os.environ.get("RELAY_PENDING_TTL", "1800"))   # pending 30 分钟无活动清理
 LOGIN_TTL = int(os.environ.get("RELAY_LOGIN_TTL", str(12 * 3600)))  # 登录有效期 12 小时
@@ -272,6 +273,7 @@ button:disabled{background:#444;color:#999}
 <button onclick="sendAsk()">发送到车机</button>
 <button onclick="sendSimple('check')">一键 ADB 诊断（开发者/USB调试/无线调试/端口）</button>
 <button onclick="sendSimple('analyze')">AI 分析：怎么开启这台车机的 ADB</button>
+<button onclick="searchGuide()">联网查这台车机开启 ADB / 工厂模式的方法</button>
 <button onclick="sendSimple('open_dev')">打开车机开发者选项页</button>
 <button onclick="sendSimple('enable_adb')">尝试开启 USB 调试</button>
 <button onclick="sendSimple('enable_wifi_adb')">尝试开启无线 ADB（5555）</button>
@@ -389,6 +391,18 @@ function sendAsk(){
   log('我：'+t);
   sendObj({type:'ask',text:t});
   document.getElementById('ask').value='';
+}
+async function searchGuide(){
+  log('正在联网搜索这台车机的 ADB/工厂模式资料…');
+  try{
+    var r=await post('/api/search',{sid:sid,phoneToken:phoneToken,q:'车机 开启ADB 开发者选项 USB调试 工厂模式 密码'});
+    if(!r.ok){log('搜索失败：'+(r.err||''));return;}
+    var txt='联网搜索：'+r.query+'\n';
+    (r.results||[]).forEach(function(x,i){txt+=(i+1)+'. '+x.title+'\n'+x.snippet+'\n'+x.url+'\n';});
+    if(!(r.results||[]).length) txt+='没搜到结果，换个关键词或检查中继网络。';
+    log(txt);
+    await sendObj({type:'ask',text:'下面是联网搜到的这台车机开启 ADB/工厂模式的资料，请结合 ADB 诊断报告，判断哪些适用于这台机器，给车主最短可执行步骤，不确定的标注不确定：\n'+txt});
+  }catch(e){log('搜索异常：'+e);}
 }
 function sendSimple(type){ sendObj({type:type}).then(function(ok){if(ok)log('已发送指令：'+type);}); }
 function voice(){
@@ -541,6 +555,45 @@ async function poll(){
 })();
 </script></body></html>
 """
+
+
+def web_search(query):
+    """Best-effort web search for model-specific ADB/factory guides.
+    Tries Bing then DuckDuckGo HTML; returns [{title,snippet,url}]."""
+    out = []
+    headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
+    for url in ("https://www.bing.com/search?q=" + quote(query),
+                "https://html.duckduckgo.com/html/?q=" + quote(query)):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            html = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", "ignore")
+        except Exception:
+            continue
+        # Bing: <li class="b_algo">...<h2><a href="URL">TITLE</a>...<p>SNIP</p>
+        for m in re.finditer(r'<h2[^>]*><a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', html, re.S):
+            title = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+            tail = html[m.end():m.end()+1200]
+            pm = re.search(r"<p[^>]*>(.*?)</p>", tail, re.S)
+            snip = re.sub(r"<[^>]+>", "", pm.group(1)).strip() if pm else ""
+            if title:
+                out.append({"title": title[:160], "snippet": snip[:400], "url": m.group(1)[:300]})
+            if len(out) >= 8:
+                break
+        if out:
+            break
+        # DDG: result__a / result__snippet
+        for m in re.finditer(r'class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
+            title = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+            tail = html[m.end():m.end()+1200]
+            pm = re.search(r'class="result__snippet"[^>]*>(.*?)</a>', tail, re.S)
+            snip = re.sub(r"<[^>]+>", "", pm.group(1)).strip() if pm else ""
+            if title:
+                out.append({"title": title[:160], "snippet": snip[:400], "url": m.group(1)[:300]})
+            if len(out) >= 8:
+                break
+        if out:
+            break
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -757,6 +810,21 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"ok": True})
             except Exception as e:
                 self._send(200, {"ok": False, "err": str(e)})
+        elif u.path == "/api/search":
+            sid, pt = self._str(body, "sid"), self._str(body, "phoneToken")
+            q = self._str(body, "q")[:200]
+            with lock:
+                s, expired_car = self._auth_locked(sid, pt)
+                ok = bool(s and s.get("loggedIn"))
+                device = s.get("device", "") if s else ""
+            if expired_car is not None:
+                _notify_logout(expired_car)
+            if not ok:
+                self._send(200, {"ok": False, "err": "未登录"})
+                return
+            query = (device + " " + q).strip() if q else device
+            results = web_search(query)
+            self._send(200, {"ok": True, "query": query, "results": results})
         else:
             self._send(404, {"ok": False, "err": "not found"})
 
