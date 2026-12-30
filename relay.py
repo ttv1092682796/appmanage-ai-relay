@@ -278,6 +278,11 @@ button:disabled{background:#444;color:#999}
 <button onclick="sendSimple('enable_adb')">尝试开启 USB 调试</button>
 <button onclick="sendSimple('enable_wifi_adb')">尝试开启无线 ADB（5555）</button>
 <button onclick="sendSimple('engineer_scan')">扫描工程模式/工厂诊断入口</button>
+<button onclick="sendSimple('open_about')">打开关于本机（连点版本号开开发者）</button>
+<button onclick="sendSimple('open_wifi_pair')">打开无线调试配对页</button>
+<button onclick="sendSimple('net_check')">网络/时间检查</button>
+<button onclick="sendSimple('app_list')">查看第三方应用列表</button>
+<button onclick="sendSimple('storage_scan')">存储占用扫描</button>
 <button onclick="sendSimple('screenshot')">📷 远程截屏查看车机画面</button>
 <button onclick="sendSimple('getlog')">⬇ 拉取车机日志/ADB 诊断报告到手机</button>
 <img id="shot" style="width:100%;border-radius:8px;display:none">
