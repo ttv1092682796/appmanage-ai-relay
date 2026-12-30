@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: appmanage-ai-relay
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: ""
+    startCommand: python3 relay.py
+    healthCheckPath: /
